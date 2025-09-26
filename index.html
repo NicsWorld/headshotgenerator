@@ -18,31 +18,36 @@
       #videoPreview {
         display: none;
       }
+      .content {
+        max-width: 500px;
+        margin: auto;
+      }
     </style>
   </head>
   <body>
     <h2>Headshot Generator</h2>
-    <input type="file" id="photoUpload" accept="image/*" />
-    <button id="cameraBtn">Use Camera</button>
-    <button id="captureBtn" style="display: none">Capture</button>
-    <br /><br />
+    <div class="content">
+      <input type="file" id="photoUpload" accept="image/*" />
+      <button id="cameraBtn">Use Camera</button>
+      <button id="captureBtn" style="display: none">Capture</button>
+      <br /><br />
 
-    <video id="videoPreview" autoplay playsinline></video>
-    <br />
+      <video id="videoPreview" autoplay playsinline></video>
+      <br />
 
-    <label>Background color:</label>
-    <input type="color" id="bgColor" value="#ffffff" />
-    <br /><br />
+      <label>Background color:</label>
+      <input type="color" id="bgColor" value="#ffffff" />
+      <br /><br />
 
-    <label>Or upload background image:</label>
-    <input type="file" id="bgUpload" accept="image/*" />
-    <br /><br />
+      <label>Or upload background image:</label>
+      <input type="file" id="bgUpload" accept="image/*" />
+      <br /><br />
 
-    <button id="processBtn">Generate Headshot</button>
-    <br /><br />
+      <button id="processBtn">Generate Headshot</button>
+      <br /><br />
 
-    <canvas id="resultCanvas"></canvas>
-
+      <canvas id="resultCanvas"></canvas>
+    </div>
     <script type="module">
       import {
         ImageSegmenter,
