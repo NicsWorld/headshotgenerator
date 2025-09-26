@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Headshot Generator Demo</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 1rem;
+      }
+      #resultCanvas,
+      #videoPreview {
+        margin-top: 1rem;
+        border: 1px solid #ccc;
+        max-width: 480px;
+        display: block;
+      }
+      #videoPreview {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Headshot Generator</h2>
+    <input type="file" id="photoUpload" accept="image/*" />
+    <button id="cameraBtn">Use Camera</button>
+    <button id="captureBtn" style="display: none">Capture</button>
+    <br /><br />
+
+    <video id="videoPreview" autoplay playsinline></video>
+    <br />
+
+    <label>Background color:</label>
+    <input type="color" id="bgColor" value="#ffffff" />
+    <br /><br />
+
+    <label>Or upload background image:</label>
+    <input type="file" id="bgUpload" accept="image/*" />
+    <br /><br />
+
+    <button id="processBtn">Generate Headshot</button>
+    <br /><br />
+
+    <canvas id="resultCanvas"></canvas>
+
+    <script type="module">
+      import {
+        ImageSegmenter,
+        FilesetResolver,
+      } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.2";
+
+      let imageSegmenter;
+      let uploadedPhoto;
+      let backgroundImage;
+      let usingCamera = false;
+      const video = document.getElementById("videoPreview");
+
+      // Load Mediapipe ImageSegmenter
+      async function createSegmenter() {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.2/wasm"
+        );
+        imageSegmenter = await ImageSegmenter.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite",
+            delegate: "GPU",
+          },
+          runningMode: "IMAGE",
+          outputCategoryMask: true,
+        });
+        console.log("Segmenter ready");
+      }
+      createSegmenter();
+
+      // Helpers
+      function loadImage(file) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.src = URL.createObjectURL(file);
+        });
+      }
+
+      async function segmentPerson(image) {
+        return new Promise((resolve) => {
+          imageSegmenter.segment(image, (result) => {
+            const { width, height } = result.categoryMask;
+            const mask = result.categoryMask.getAsUint8Array();
+
+            const maskCanvas = document.createElement("canvas");
+            maskCanvas.width = width;
+            maskCanvas.height = height;
+            const ctx = maskCanvas.getContext("2d");
+            const imageData = ctx.createImageData(width, height);
+
+            for (let i = 0; i < mask.length; i++) {
+              const v = mask[i] > 0 ? 255 : 0;
+              imageData.data[i * 4 + 0] = v;
+              imageData.data[i * 4 + 1] = v;
+              imageData.data[i * 4 + 2] = v;
+              imageData.data[i * 4 + 3] = v;
+            }
+            ctx.putImageData(imageData, 0, 0);
+            resolve(maskCanvas);
+          });
+        });
+      }
+
+      function compositeWithBackground(photo, maskCanvas, bg) {
+        const canvas = document.getElementById("resultCanvas");
+        canvas.width = photo.naturalWidth || photo.width;
+        canvas.height = photo.naturalHeight || photo.height;
+        const ctx = canvas.getContext("2d");
+
+        // Step 1: isolate the person
+        const personCanvas = document.createElement("canvas");
+        personCanvas.width = canvas.width;
+        personCanvas.height = canvas.height;
+        const pctx = personCanvas.getContext("2d");
+
+        pctx.drawImage(maskCanvas, 0, 0, canvas.width, canvas.height);
+        pctx.globalCompositeOperation = "source-in";
+        pctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
+
+        // Step 2: draw background
+        if (typeof bg === "string") {
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        } else if (bg) {
+          ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+        } else {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Step 3: overlay person
+        ctx.drawImage(personCanvas, 0, 0);
+
+        return canvas;
+      }
+
+      // Event listeners
+      document
+        .getElementById("photoUpload")
+        .addEventListener("change", async (e) => {
+          uploadedPhoto = await loadImage(e.target.files[0]);
+          usingCamera = false;
+          video.style.display = "none";
+          document.getElementById("captureBtn").style.display = "none";
+        });
+
+      document
+        .getElementById("bgUpload")
+        .addEventListener("change", async (e) => {
+          backgroundImage = await loadImage(e.target.files[0]);
+        });
+
+      document
+        .getElementById("processBtn")
+        .addEventListener("click", async () => {
+          if (!uploadedPhoto || !imageSegmenter) {
+            alert("Upload a photo or capture from camera first!");
+            return;
+          }
+          const maskCanvas = await segmentPerson(uploadedPhoto);
+          const bgColor = document.getElementById("bgColor").value;
+          compositeWithBackground(
+            uploadedPhoto,
+            maskCanvas,
+            backgroundImage || bgColor
+          );
+          console.log("Headshot generated");
+        });
+
+      // Camera button
+      document
+        .getElementById("cameraBtn")
+        .addEventListener("click", async () => {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+            });
+            video.srcObject = stream;
+            video.style.display = "block";
+            document.getElementById("captureBtn").style.display =
+              "inline-block";
+            usingCamera = true;
+          } catch (err) {
+            alert("Camera access denied or unavailable.");
+            console.error(err);
+          }
+        });
+
+      // Capture from camera
+      document.getElementById("captureBtn").addEventListener("click", () => {
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = video.videoWidth;
+        tempCanvas.height = video.videoHeight;
+        const ctx = tempCanvas.getContext("2d");
+        ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+
+        const img = new Image();
+        img.onload = () => {
+          uploadedPhoto = img;
+          console.log("Captured photo ready");
+        };
+        img.src = tempCanvas.toDataURL("image/png");
+      });
+    </script>
+  </body>
+</html>
