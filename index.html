@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Headshot Generator Demo</title>
+    <title>Headshot Please</title>
     <style>
       body {
         font-family: sans-serif;
@@ -12,7 +12,7 @@
       #videoPreview {
         margin-top: 1rem;
         border: 1px solid #ccc;
-        max-width: 480px;
+        /* max-width: 480px; */
         display: block;
       }
       #videoPreview {
@@ -21,30 +21,56 @@
       .content {
         max-width: 500px;
         margin: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .flexer {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+      }
+      #processBtn {
+        width: 100%;
+      }
+      .toggle {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        #photoUpload {
+          /* background-color: lightblue; */
+        }
       }
     </style>
   </head>
   <body>
     <h2>Headshot Generator</h2>
     <div class="content">
-      <input type="file" id="photoUpload" accept="image/*" />
-      <button id="cameraBtn">Use Camera</button>
-      <button id="captureBtn" style="display: none">Capture</button>
-      <br /><br />
+      <div class="flexer">
+        <!-- // toggle here -->
+        <div class="toggle">
+          <input type="file" id="photoUpload" accept="image/*" />
+          <div>
+            <button id="cameraBtn">Use Camera</button>
+            <button id="captureBtn" style="display: none">Capture</button>
+          </div>
+        </div>
+      </div>
+      <div class="flexer">
+        <video id="videoPreview" autoplay playsinline></video>
+      </div>
 
-      <video id="videoPreview" autoplay playsinline></video>
-      <br />
+      <div class="flexer">
+        <label>Background color:</label>
+        <input type="color" id="bgColor" value="#ffffff" />
+      </div>
 
-      <label>Background color:</label>
-      <input type="color" id="bgColor" value="#ffffff" />
-      <br /><br />
-
-      <label>Or upload background image:</label>
-      <input type="file" id="bgUpload" accept="image/*" />
-      <br /><br />
+      <div class="flexer">
+        <label>Or upload background image:</label>
+        <input type="file" id="bgUpload" accept="image/*" />
+      </div>
 
       <button id="processBtn">Generate Headshot</button>
-      <br /><br />
 
       <canvas id="resultCanvas"></canvas>
     </div>
